@@ -1,0 +1,150 @@
+import {
+    type Dispatch,
+    type SetStateAction,
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useReducer,
+    useRef,
+    useSyncExternalStore,
+} from 'react';
+
+import type { SidebarRightFace, UiWorkspaceFace } from './host';
+import { openSessionTab } from './layout/actions';
+import { sessionIdOf, type TabKey } from './layout/keys';
+import type { LayoutState } from './layout/tree';
+
+/** rc.5 re-retains the main conversation even when opening the same id. */
+export function selectSession(host: UiWorkspaceFace | undefined, id: string | null): void {
+    if (!id || !host?.openSession) return;
+    if (host.selection?.getSnapshot().sessionId !== id) host.openSession(id);
+}
+
+/** Only consume a selection reported for an explicit sidebar gesture, never a startup echo. */
+export function useHostSelection(
+    host: UiWorkspaceFace | undefined,
+    ready: boolean,
+    shown: TabKey | undefined,
+    setState: Dispatch<SetStateAction<LayoutState>>
+): void {
+    const source = host?.selection;
+    // Close, drag, picker and shortcuts all commit through the same layout.
+    // Do not navigate on mount: the host may still be restoring its catalogue.
+    const previous = useRef(shown);
+    useLayoutEffect(() => {
+        const changed = previous.current !== shown;
+        previous.current = shown;
+        if (changed && ready && shown) selectSession(host, sessionIdOf(shown));
+    }, [host, ready, shown]);
+    useEffect(() => {
+        if (!source?.subscribe || !ready) return;
+        let intent: string | null = null;
+        const reset = () => {
+            intent = null;
+        };
+        const arm = (event: Event) => {
+            reset();
+            if (event instanceof KeyboardEvent && !['Enter', ' '].includes(event.key)) return;
+            if (event instanceof MouseEvent && event.button !== 0) return;
+            if (!(event.target instanceof Element)) return;
+            const row = event.target.closest<HTMLElement>('[data-row-key]')?.dataset.rowKey;
+            if (row?.startsWith('session:') || row?.startsWith('workspace:')) intent = row;
+        };
+        const unsubscribe = source.subscribe(() => {
+            if (!intent) return;
+            const id = source.getSnapshot().sessionId;
+            const expected = intent;
+            reset();
+            if (id && (expected.startsWith('workspace:') || expected === `session:${id}`)) {
+                setState((previous) => openSessionTab(previous, id));
+            }
+        });
+        const cancel = ['dragstart', 'pointercancel', 'pointerup', 'keyup'] as const;
+        document.addEventListener('pointerdown', arm, true);
+        document.addEventListener('click', arm, true);
+        document.addEventListener('keydown', arm, true);
+        for (const name of cancel) document.addEventListener(name, reset, true);
+        window.addEventListener('blur', reset);
+        return () => {
+            document.removeEventListener('pointerdown', arm, true);
+            document.removeEventListener('click', arm, true);
+            document.removeEventListener('keydown', arm, true);
+            for (const name of cancel) document.removeEventListener(name, reset, true);
+            window.removeEventListener('blur', reset);
+            unsubscribe();
+        };
+    }, [source, ready, setState]);
+}
+
+/** DSH autofocuses its editor on mount. Only keyboard navigation owns this focus
+ * correction; a new pointer/key action must always win, even on a slow mount. */
+export function useTabFocus() {
+    const target = useRef<HTMLElement | null>(null);
+    useEffect(() => {
+        const cancel = () => {
+            target.current = null;
+        };
+        const correct = (event: FocusEvent) => {
+            const tab = target.current;
+            if (!tab || event.target === tab) return;
+            const preset = tab.closest('.wb-presets');
+            const editor = event.target;
+            if (
+                !(editor instanceof HTMLElement) ||
+                !editor.matches('[contenteditable="true"],textarea') ||
+                !tab.closest(preset ? '.wb-root' : '.wb-pane')?.contains(editor)
+            ) {
+                cancel();
+                return;
+            }
+            queueMicrotask(() => {
+                if (
+                    target.current === tab &&
+                    tab.isConnected &&
+                    document.activeElement === editor &&
+                    (preset || tab.getAttribute('aria-selected') === 'true')
+                ) {
+                    tab.focus({ preventScroll: true });
+                }
+            });
+        };
+        document.addEventListener('focusin', correct, true);
+        document.addEventListener('pointerdown', cancel, true);
+        document.addEventListener('keydown', cancel, true);
+        window.addEventListener('blur', cancel);
+        return () => {
+            cancel();
+            document.removeEventListener('focusin', correct, true);
+            document.removeEventListener('pointerdown', cancel, true);
+            document.removeEventListener('keydown', cancel, true);
+            window.removeEventListener('blur', cancel);
+        };
+    }, []);
+    const focusControl = useCallback((element: HTMLElement | null) => {
+        target.current = element;
+        element?.focus({ preventScroll: true });
+    }, []);
+    const focusTab = useCallback(
+        (groupId: string, key: TabKey) => {
+            focusControl(document.getElementById(`wb-tab-${groupId}-${key}`));
+        },
+        [focusControl]
+    );
+    return { focusControl, focusTab };
+}
+
+/** mounted notifies on session switches, not on expansion within one session. */
+export function useDock(sidebar: SidebarRightFace | undefined) {
+    const subscribe = useCallback(
+        (notify: () => void) => sidebar?.mounted?.subscribe?.(notify) ?? (() => {}),
+        [sidebar]
+    );
+    const read = useCallback(() => sidebar?.isExpanded?.() ?? false, [sidebar]);
+    const dockOpen = useSyncExternalStore(subscribe, read, read);
+    const [, refresh] = useReducer((n: number) => n + 1, 0);
+    const toggleDock = useCallback(() => {
+        sidebar?.toggleExpanded?.();
+        refresh();
+    }, [sidebar]);
+    return { dockOpen, toggleDock };
+}

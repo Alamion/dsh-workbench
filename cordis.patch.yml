@@ -1,0 +1,5 @@
+# dsh-workbench bundle patch: insert one host row; the browser half comes from
+# the package's dsh.client entry.
+- insert:
+      - id: alamion-workbench
+        name: '@alamion/dsh-workbench'

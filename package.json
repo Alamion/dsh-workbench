@@ -1,0 +1,90 @@
+{
+    "name": "@alamion/dsh-workbench",
+    "version": "0.4.2",
+    "private": true,
+    "description": "Work in multiple DeepSeek Harness conversations with tabs, split panes and saved layouts.",
+    "author": "Alamion",
+    "repository": "github:Alamion/dsh-workbench",
+    "keywords": [
+        "dsh-plugin",
+        "deepseek-harness",
+        "split-panes",
+        "tabs"
+    ],
+    "license": "MIT",
+    "type": "module",
+    "main": "lib/index.js",
+    "exports": {
+        ".": "./lib/index.js",
+        "./client": "./lib/client.js",
+        "./cordis.patch.yml": "./cordis.patch.yml",
+        "./package.json": "./package.json"
+    },
+    "files": [
+        "lib/index.js",
+        "lib/client.js",
+        "cordis.patch.yml",
+        "README.md",
+        "LICENSE"
+    ],
+    "scripts": {
+        "prepack": "npm run build",
+        "build": "tsup",
+        "typecheck": "tsc --noEmit",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "lint": "eslint .",
+        "lint:fix": "eslint . --fix",
+        "format": "prettier --write .",
+        "format:check": "prettier --check .",
+        "deadcode": "knip",
+        "verify": "npm run lint && npm run format:check && npm run typecheck && npm run test && npm run build && npm run deadcode"
+    },
+    "dsh": {
+        "engines": {
+            "dsh": ">=0.2.2-rc.5"
+        },
+        "bundle": {
+            "patch": "./cordis.patch.yml"
+        },
+        "client": {
+            "platform": "web",
+            "inject": [
+                "@deepseek-ai/dsh-client-locale",
+                "@deepseek-ai/dsh-client-ui-renderer",
+                "@deepseek-ai/dsh-client-ui-layout",
+                "@deepseek-ai/dsh-client-ui-conversation",
+                "@deepseek-ai/dsh-client-ui-context-menu"
+            ]
+        },
+        "manifestVersion": 1
+    },
+    "peerDependencies": {
+        "@deepseek-ai/dsh": ">=0.2.2-rc.5",
+        "react": "^18.2.0"
+    },
+    "devDependencies": {
+        "@deepseek-ai/cordis": "~4.1.0",
+        "@eslint/js": "^10.0.1",
+        "@testing-library/dom": "^10.4.2",
+        "@testing-library/react": "^16.3.3",
+        "@types/jsdom": "^30.0.0",
+        "@types/react": "^18.3.0",
+        "@types/react-dom": "^18.3.7",
+        "eslint": "^10.16.0",
+        "eslint-config-prettier": "^10.2.0",
+        "eslint-plugin-jsx-a11y": "^6.10.2",
+        "eslint-plugin-react-hooks": "^7.1.1",
+        "eslint-plugin-simple-import-sort": "^14.0.0",
+        "globals": "^17.15.0",
+        "jsdom": "^25.0.1",
+        "knip": "^6.54.0",
+        "prettier": "^3.10.2",
+        "react": "^18.2.0",
+        "react-dom": "^18.2.0",
+        "tsup": "^8.0.0",
+        "typescript": "^5.6.0",
+        "typescript-eslint": "^8.75.0",
+        "vitest": "^2.0.0"
+    }
+}

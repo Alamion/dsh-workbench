@@ -1,0 +1,8 @@
+{
+    "$schema": "https://unpkg.com/knip@6/schema.json",
+    "project": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"],
+    "vitest": {
+        "entry": ["tests/**/*.test.{ts,tsx}", "vitest.config.ts"]
+    },
+    "ignoreExportsUsedInFile": true
+}

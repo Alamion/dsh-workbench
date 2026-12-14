@@ -1,0 +1,39 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+    contents: read
+jobs:
+    package:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: npm
+            - run: npm ci
+            - run: npm run verify
+            - run: |
+                  npm pack
+                  tar -xzf alamion-dsh-workbench-*.tgz
+                  cd package
+                  node --input-type=module <<'JS'
+                  import assert from 'node:assert/strict';
+                  import { readFileSync } from 'node:fs';
+                  import { runInNewContext } from 'node:vm';
+                  const pkg = JSON.parse(readFileSync('package.json'));
+                  const host = await import(pkg.exports['.']);
+                  assert.equal(typeof host.apply, 'function');
+                  assert.ok(readFileSync(pkg.dsh.bundle.patch, 'utf8').includes(`name: '${pkg.name}'`));
+                  let client;
+                  runInNewContext(readFileSync(pkg.exports['./client'], 'utf8'), {
+                    window: { __ModuleLoader__: { load: value => client = value } }
+                  });
+                  assert.equal(client.id, pkg.name);
+                  assert.equal(typeof client.factory, 'function');
+                  JS
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: workbench
+                  path: '*.tgz'
+                  if-no-files-found: error
