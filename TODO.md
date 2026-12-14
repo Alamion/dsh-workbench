@@ -11,7 +11,8 @@ Local candidate 0.4.2: clean npm ci, verify (111 tests), packed-entry checks,
 isolated DSH 0.2.2-rc.5 with and without Workflow, two panes restored after reload.
 Public preview: reuse the existing DSH preset toolbar and native conversations for
 README screenshots. Keep the split-pane artwork in assets, outside the package.
-Verify the uploaded commit with GitHub Actions. Catalog submission deferred.
+First public build passed GitHub Actions, including the packed loader check.
+Next: manual testing of the preview archive. Catalog submission deferred.
 
 ## C5 — optional navigation from other panels
 
