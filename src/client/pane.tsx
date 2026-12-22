@@ -1,8 +1,9 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { PaneBoundary, PaneContent, ViewBar } from './conversation';
-import type { HostProps, SessionRow, Translate } from './host';
+import { PaneBoundary, PaneContent, VIEW_UTILITIES_SLOT, ViewBar } from './conversation';
+import { useSlotOccupied } from './hooks';
+import type { HostProps, SessionRow, SlotEntriesFace, Translate, WorkspaceView } from './host';
 import { sessionIdOf, type TabKey } from './layout/keys';
 import { MAX_GROUPS, MAX_OPEN_TABS } from './layout/limits';
 import type { GroupNode, SplitSide } from './layout/tree';
@@ -178,6 +179,20 @@ interface PaneProps {
     focusTab: (groupId: string, key: TabKey) => void;
     allowTabDrag: boolean;
     viewAdapter: HostProps['viewAdapter'];
+    slots?: SlotEntriesFace;
+    workspaceItems: readonly WorkspaceView[];
+    onWorkspaceSelect: (
+        groupId: string,
+        startedSessionId: string,
+        workspaceId: string,
+        adopt: (sessionId: string) => void
+    ) => Promise<void>;
+    onWorkspacePickIntent: (groupId: string, startedSessionId: string) => void;
+    onWorkspaceMenuPick: (
+        groupId: string,
+        startedSessionId: string,
+        workspaceId: string
+    ) => boolean;
     showDock: boolean;
     dockOpen: boolean;
     onToggleDock: () => void;
@@ -213,6 +228,11 @@ function PaneView(props: PaneProps) {
         focusTab,
         allowTabDrag,
         viewAdapter,
+        slots,
+        workspaceItems,
+        onWorkspaceSelect,
+        onWorkspacePickIntent,
+        onWorkspaceMenuPick,
         showDock,
         dockOpen,
         onToggleDock,
@@ -234,6 +254,31 @@ function PaneView(props: PaneProps) {
     const menuRef = useRef<HTMLDivElement | null>(null);
     const shownId = sessionIdOf(group.shown);
     const addTitle = atTabLimit ? t('maxTabs', { max: MAX_OPEN_TABS }) : t('addSession');
+    const utilitiesOccupied = useSlotOccupied(slots, VIEW_UTILITIES_SLOT);
+    const selectWorkspace = useCallback(
+        async (workspaceId: string, adopt: (sessionId: string) => void) => {
+            if (shownId === null) throw new Error('no shown session');
+            await onWorkspaceSelect(group.id, shownId, workspaceId, adopt);
+        },
+        [group.id, shownId, onWorkspaceSelect]
+    );
+
+    // Detect the native hero workspace chip. Its slot outlet is its parent's child,
+    // so Workbench never needs a second workspace selector row.
+    const armWorkspacePick = (event: React.SyntheticEvent) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const chip = target.closest('button[aria-haspopup="menu"]');
+        if (chip === null || chip.parentElement === null) return;
+        if (
+            chip.parentElement.querySelector(
+                ':scope > [data-slot="conversation.hero.workspace"]'
+            ) === null
+        ) {
+            return;
+        }
+        if (shownId !== null) onWorkspacePickIntent(group.id, shownId);
+    };
 
     const openMenu = (kind: 'sessions' | 'actions', anchor: HTMLElement) => {
         menuAnchorRef.current = anchor;
@@ -281,10 +326,46 @@ function PaneView(props: PaneProps) {
             data-group={group.id}
             data-focused={focused ? '' : '0'}
             onPointerDownCapture={(event) => {
+                const target = event.target as Element;
                 // Tab activation already selects the destination. Do not select its
                 // previous conversation first (and potentially resize the dock).
-                if ((event.target as Element).closest('.wb-tab')) return;
+                if (target.closest('.wb-tab')) return;
+                // Portaled menus (including the native hero workspace picker) bubble
+                // through the React tree; their interaction belongs to the menu.
+                if (target.closest('[role="menu"], [role="listbox"], [role="dialog"]') !== null) {
+                    return;
+                }
                 onFocus(group.id);
+                armWorkspacePick(event);
+            }}
+            onKeyDownCapture={(event) => {
+                if (event.key !== 'Enter' && event.key !== ' ') return;
+                armWorkspacePick(event);
+            }}
+            onClickCapture={(event) => {
+                const target = event.target;
+                if (!(target instanceof Element) || shownId === null) return;
+                const item = target.closest('[role="menuitem"]');
+                const menu = item?.closest('[role="menu"]') ?? null;
+                if (item === null || menu === null) return;
+                // The 0.3 host filters menu rows by its search text; row order is
+                // stable only for the unfiltered picker.
+                if (menu.querySelector('input') !== null) return;
+                const items = Array.from(menu.querySelectorAll('[role="menuitem"]'));
+                const index = items.indexOf(item);
+                const workspace = index >= 0 ? workspaceItems[index] : undefined;
+                if (workspace === undefined) return;
+                if (onWorkspaceMenuPick(group.id, shownId, workspace.workspaceId)) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    item.dispatchEvent(
+                        new KeyboardEvent('keydown', {
+                            key: 'Escape',
+                            bubbles: true,
+                            cancelable: true,
+                        })
+                    );
+                }
             }}
         >
             <div className="wb-tabs">
@@ -490,9 +571,31 @@ function PaneView(props: PaneProps) {
                       document.body
                   )
                 : null}
-            {viewAdapter !== null && viewAdapter !== undefined && shownId !== null ? (
-                <ViewBar key={shownId} sessionId={shownId} adapter={viewAdapter} />
-            ) : null}
+            {(() => {
+                const viewBarVisible =
+                    shownId !== null &&
+                    viewAdapter !== null &&
+                    viewAdapter !== undefined &&
+                    viewAdapter.tabs().length > 1;
+                const utilitiesVisible =
+                    shownId !== null && utilitiesOccupied && typeof host.renderSlot === 'function';
+                if (!viewBarVisible && !utilitiesVisible) return null;
+                return (
+                    <div className="wb-view-row">
+                        {viewBarVisible ? (
+                            <ViewBar key={shownId} sessionId={shownId} adapter={viewAdapter!} />
+                        ) : null}
+                        {utilitiesVisible ? (
+                            <span className="wb-view-utilities">
+                                {host.renderSlot!(VIEW_UTILITIES_SLOT, {
+                                    paneId: shownId,
+                                    row: rows[shownId],
+                                })}
+                            </span>
+                        ) : null}
+                    </div>
+                );
+            })()}
             <div
                 className="wb-body"
                 id={`wb-pane-body-${group.id}`}
@@ -511,6 +614,7 @@ function PaneView(props: PaneProps) {
                             t={t}
                             onUnavailable={onUnavailable}
                             catalogReady={catalogReady}
+                            onWorkspaceSelected={selectWorkspace}
                         />
                     </PaneBoundary>
                 )}

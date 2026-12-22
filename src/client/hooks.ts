@@ -13,6 +13,7 @@ import type {
     SessionListSnapshot,
     SessionRow,
     SessionsFace,
+    SlotEntriesFace,
     WorkspaceListSnapshot,
     WorkspacesFace,
     WorkspaceView,
@@ -114,6 +115,30 @@ export function useLocaleActive(locale: LocaleFace | undefined): string {
             return 'en';
         }
     }, [locale]);
+    return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
+/** Whether an optional slot has at least one registered consumer right now. */
+export function useSlotOccupied(slots: SlotEntriesFace | undefined, name: string): boolean {
+    const subscribe = useCallback(
+        (listener: () => void) => {
+            if (typeof slots?.subscribe !== 'function') return noop;
+            try {
+                return slots.subscribe(name, listener);
+            } catch {
+                return noop;
+            }
+        },
+        [slots, name]
+    );
+    const getSnapshot = useCallback((): boolean => {
+        if (typeof slots?.entries !== 'function') return false;
+        try {
+            return slots.entries(name).length > 0;
+        } catch {
+            return false;
+        }
+    }, [slots, name]);
     return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 

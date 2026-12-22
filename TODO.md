@@ -1,5 +1,16 @@
 # TODO
 
+## Pane home and view utilities (0.5.0 candidate)
+
+- [x] embedded panes render the native centered blank hero (workspace row, input, dock) per
+      session phase and dock the composer at the bottom after sending without remount
+- [x] restore uses the host settling rule; drafts survive reload and workspace adoption
+- [x] workspace pick is pane-local; repeated picks are no-ops and another pane's chat/draft is
+      never changed (including a blank already visible in another pane)
+- [x] optional root list slot `dsh-workbench.view.utilities` inside `.wb-view-row` next to
+      `ViewBar`, props `{ paneId: shownId, row: rows[shownId] }`, hidden without consumers
+- [x] candidate verified against isolated DSH 0.2.2-rc.5 and 0.3.0-rc.4 profiles
+
 ## Release preparation
 
 Keep the existing npm verify pipeline and tsup wrapper. Check the packed host,

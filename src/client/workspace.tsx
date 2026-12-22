@@ -24,6 +24,7 @@ import {
     closeTabInLayout,
     holderGroupId,
     openSessionTab,
+    replaceShownSession,
     splitShownTab,
     toggleCollapse as toggleCollapseState,
     toggleMaximize as toggleMaximizeState,
@@ -32,7 +33,7 @@ import { SIDE_BY_SIDE_WIDTH, weightsOf } from './layout/geometry';
 import { sessionIdOf, sessionKey, type TabKey } from './layout/keys';
 import { MAX_GROUPS, MAX_OPEN_TABS } from './layout/limits';
 import { arrange, preset, useLayoutHistory } from './layout/presets';
-import { forgetSession } from './layout/retain';
+import { acquireSession, forgetSession } from './layout/retain';
 import {
     COLLAPSED_SIZE,
     findGroup,
@@ -119,6 +120,17 @@ export function Workspace(host: HostProps) {
     useLocaleActive(host.locale);
 
     const [state, setState, undo, canUndo] = useLayoutHistory(host.initialSessionId);
+    const stateRef = useRef(state);
+    useLayoutEffect(() => {
+        stateRef.current = state;
+    }, [state]);
+    const workspacePickRef = useRef<{
+        groupId: string;
+        sessionId: string;
+        selectionAtArm: string | undefined;
+        focusSyncSeen: boolean;
+    } | null>(null);
+    const workspacePickTokens = useRef(new Map<string, number>());
     const useStatuses = host.useSessionStatus ?? (() => noStatuses);
     const statuses = useStatuses((snapshot) => snapshot);
     const areaRef = useRef<HTMLDivElement | null>(null);
@@ -165,7 +177,176 @@ export function Workspace(host: HostProps) {
     const { focusTab, focusControl } = useTabFocus();
     useLayoutLifecycle({ ids, ready: catalogReady, state, setState });
     const focused = focusedGroup(state);
-    useHostSelection(host.uiWorkspace, catalogReady, focused?.shown, setState);
+    // Host 0.2.2 embedded workspace picker navigates the host selection instead of
+    // accepting a callback. Apply that selection only to the pane whose native
+    // workspace chip was activated, and ignore repeated/foreign session ids.
+    const applyWorkspacePickSelection = useCallback(
+        (id: string) => {
+            const pending = workspacePickRef.current;
+            if (pending === null) return;
+            if (id === pending.sessionId) {
+                // Focusing the owning pane may synchronize the host selection to
+                // its shown blank before the picker resolves. Keep the armed
+                // intent for that one focus echo; a repeated workspace pick has
+                // nothing to switch.
+                if (pending.selectionAtArm !== pending.sessionId && !pending.focusSyncSeen) {
+                    pending.focusSyncSeen = true;
+                    return;
+                }
+                workspacePickRef.current = null;
+                return;
+            }
+            workspacePickRef.current = null;
+            const current = stateRef.current;
+            const group = findGroup(current.root, pending.groupId);
+            if (group === undefined || group.shown !== sessionKey(pending.sessionId)) return;
+            const holder = groupOf(current.root, sessionKey(id));
+            if (holder !== undefined && holder.id !== pending.groupId) return;
+            setState((previous) =>
+                replaceShownSession(previous, pending.groupId, pending.sessionId, id)
+            );
+        },
+        [setState]
+    );
+    useHostSelection(
+        host.uiWorkspace,
+        catalogReady,
+        focused?.shown,
+        setState,
+        applyWorkspacePickSelection
+    );
+
+    const clearWorkspacePick = useCallback(() => {
+        workspacePickRef.current = null;
+    }, []);
+    // On hosts whose embedded picker delegates to global workspace navigation,
+    // block a pick whose blank session is already visible in another pane before
+    // the host moves the draft into that foreign chat.
+    const interceptWorkspaceMenuPick = useCallback(
+        (groupId: string, sessionId: string, workspaceId: string): boolean => {
+            const pending = workspacePickRef.current;
+            if (
+                pending === null ||
+                pending.groupId !== groupId ||
+                pending.sessionId !== sessionId
+            ) {
+                return false;
+            }
+            const workspace = workspaceItems.find((item) => item.workspaceId === workspaceId);
+            if (workspace === undefined || !Array.isArray(workspace.sessionIds)) return false;
+            const current = stateRef.current;
+            const conflict = workspace.sessionIds.some((id) => {
+                if (rows[id]?.blank !== true) return false;
+                const holder = groupOf(current.root, sessionKey(id));
+                return holder !== undefined && holder.id !== groupId;
+            });
+            if (!conflict) return false;
+            clearWorkspacePick();
+            return true;
+        },
+        [clearWorkspacePick, rows, workspaceItems]
+    );
+    const armWorkspacePick = useCallback(
+        (groupId: string, sessionId: string) => {
+            workspacePickRef.current = {
+                groupId,
+                sessionId,
+                selectionAtArm: host.uiWorkspace?.selection?.getSnapshot().sessionId,
+                focusSyncSeen: false,
+            };
+        },
+        [host.uiWorkspace]
+    );
+
+    // Pane-local workspace switch: resolve the workspace blank, adopt the draft
+    // into it, then replace only the pane that owns the picker. Never navigate the
+    // host's global main selection or another pane.
+    const selectWorkspace = useCallback(
+        async (
+            groupId: string,
+            startedSessionId: string,
+            workspaceId: string,
+            adopt: (sessionId: string) => void
+        ): Promise<void> => {
+            clearWorkspacePick();
+            const workspace = host.uiWorkspace;
+            if (typeof workspace?.connectWorkspace !== 'function') {
+                throw new Error('workspace service unavailable');
+            }
+            const tokens = workspacePickTokens.current;
+            const token = (tokens.get(groupId) ?? 0) + 1;
+            tokens.set(groupId, token);
+            const next = await workspace.connectWorkspace(workspaceId);
+            if (tokens.get(groupId) !== token) throw new Error('stale workspace pick');
+            const current = stateRef.current;
+            const group = findGroup(current.root, groupId);
+            if (group === undefined || group.shown !== sessionKey(startedSessionId)) {
+                throw new Error('pane changed');
+            }
+            if (next === startedSessionId) return;
+            const holder = groupOf(current.root, sessionKey(next));
+            if (holder !== undefined && holder.id !== groupId) {
+                throw new Error('workspace session is shown in another pane');
+            }
+            let releaseTemporary: (() => void) | undefined;
+            try {
+                if (host.sessions !== undefined) {
+                    releaseTemporary = acquireSession(host.sessions, next);
+                }
+            } catch {
+                releaseTemporary = undefined;
+            }
+            try {
+                adopt(next);
+            } catch (error) {
+                releaseTemporary?.();
+                throw error;
+            }
+            setState((previous) => replaceShownSession(previous, groupId, startedSessionId, next));
+            releaseTemporary?.();
+        },
+        [clearWorkspacePick, host.sessions, host.uiWorkspace, setState]
+    );
+
+    useEffect(() => {
+        const isOverlay = (target: Element) =>
+            target.closest(
+                '[role="menu"], [role="listbox"], [role="dialog"], [role="presentation"], .wb-menu'
+            ) !== null;
+        const onPointer = (event: PointerEvent) => {
+            if (workspacePickRef.current === null) return;
+            const target = event.target;
+            if (!(target instanceof Element)) {
+                workspacePickRef.current = null;
+                return;
+            }
+            if (target.closest('.wb-pane') !== null) {
+                // The document capture phase runs before the pane's own capture
+                // handler, so activating the chip arms a fresh intent right after.
+                workspacePickRef.current = null;
+                return;
+            }
+            if (!isOverlay(target)) workspacePickRef.current = null;
+        };
+        const onKey = (event: KeyboardEvent) => {
+            if (workspacePickRef.current === null) return;
+            if (event.key === 'Escape') {
+                workspacePickRef.current = null;
+                return;
+            }
+            const target = event.target;
+            if (!(target instanceof Element) || !isOverlay(target)) {
+                workspacePickRef.current = null;
+            }
+        };
+        document.addEventListener('pointerdown', onPointer, true);
+        document.addEventListener('keydown', onKey, true);
+        return () => {
+            document.removeEventListener('pointerdown', onPointer, true);
+            document.removeEventListener('keydown', onKey, true);
+        };
+    }, []);
+
     const activate = useCallback(
         (groupId: string, key: TabKey) => {
             if (focused?.shown === key && catalogReady)
@@ -517,6 +698,11 @@ export function Workspace(host: HostProps) {
                                                 focusTab={focusTab}
                                                 allowTabDrag={!narrow}
                                                 viewAdapter={host.viewAdapter}
+                                                slots={host.slots}
+                                                workspaceItems={workspaceItems}
+                                                onWorkspaceSelect={selectWorkspace}
+                                                onWorkspacePickIntent={armWorkspacePick}
+                                                onWorkspaceMenuPick={interceptWorkspaceMenuPick}
                                                 showDock={
                                                     host.sidebarRight?.toggleExpanded !== undefined
                                                 }

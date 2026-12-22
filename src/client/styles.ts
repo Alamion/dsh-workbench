@@ -34,8 +34,10 @@ const CSS = `
 .wb-pane[data-focused="0"]{border-color:var(--dsw-alias-border-l1,rgba(128,128,128,.09))}
 .wb-pane[data-focused=""]{border-color:var(--dsw-alias-accent-color,#4a8cf7)}
 .wb-pane[data-focused="0"] .wb-tab[data-active]{border-color:var(--dsw-alias-label-secondary,#888)}
-.wb-views{flex:none;display:flex;align-items:center;gap:2px;height:28px;padding:0 6px;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.12));overflow-x:auto;scrollbar-width:none}
+.wb-view-row{flex:none;display:flex;align-items:center;gap:4px;min-width:0;height:28px;padding:0 6px;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.12))}
+.wb-views{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:2px;height:26px;overflow-x:auto;scrollbar-width:none}
 .wb-views::-webkit-scrollbar{height:0}
+.wb-view-utilities{flex:none;display:inline-flex;align-items:center;gap:2px;min-width:0}
 .wb-view-tab{flex:none;height:26px;padding:0 8px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--dsw-alias-label-secondary,#aaa);font:inherit;font-size:11.5px;cursor:pointer;white-space:nowrap;opacity:.8}
 .wb-view-tab:hover{opacity:1;background:rgba(255,255,255,.05)}
 .wb-view-tab[data-active]{opacity:1;color:var(--dsw-alias-label-primary,#fff);border-bottom-color:var(--dsw-alias-accent-color,#4a8cf7)}

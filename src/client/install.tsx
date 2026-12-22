@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 
+import { PANE_SLOT, SessionPaneContent, VIEW_UTILITIES_SLOT } from './conversation';
 import type {
     ContextMenusFace,
     HostProps,
@@ -129,6 +130,7 @@ export function installWorkspace(ctx: InstallContext): () => void {
                 }
                 sidebarRight={sidebarRight}
                 viewAdapter={viewAdapter}
+                slots={slots}
                 openSessionMenu={menuBridge}
                 t={t}
                 locale={ctx.locale}
@@ -136,6 +138,7 @@ export function installWorkspace(ctx: InstallContext): () => void {
         );
     };
     let dispose: (() => void) | undefined;
+    let disposePane: (() => void) | undefined;
     try {
         dispose = slots.inject('main', () =>
             slots.register(
@@ -143,18 +146,32 @@ export function installWorkspace(ctx: InstallContext): () => void {
                     name: 'main',
                     key: 'conversation',
                     priority: -1,
-                    // Declaring one session-scoped child is what makes the Host inject the
-                    // `SessionProvider` seat into this entry's props; the child itself is not
-                    // rendered (panes render the conversation factory directly).
+                    // Session-scoped child injects the SessionProvider seat into this entry;
+                    // the root list slot is optional and only consumed when another entry
+                    // registers a utility beside the pane view switcher.
                     children: {
-                        'dsh-workbench.pane': { kind: 'single', scope: 'session-maybe' },
+                        [PANE_SLOT]: { kind: 'single', scope: 'session-maybe' },
+                        [VIEW_UTILITIES_SLOT]: { kind: 'list', scope: 'root' },
                     },
                 },
                 Entry
             )
         );
+        disposePane = slots.inject(PANE_SLOT, () =>
+            slots.register({ name: PANE_SLOT }, SessionPaneContent)
+        );
     } catch (error) {
         console.error('[dsh-workbench] main registration failed', error);
+        try {
+            disposePane?.();
+        } catch {
+            // Already withdrawn.
+        }
+        try {
+            dispose?.();
+        } catch {
+            // Already withdrawn.
+        }
         for (const disposeMenu of menuDisposers) {
             try {
                 disposeMenu();
@@ -168,6 +185,11 @@ export function installWorkspace(ctx: InstallContext): () => void {
     window.addEventListener(OPEN_SESSION_EVENT, onReveal);
     return () => {
         window.removeEventListener(OPEN_SESSION_EVENT, onReveal);
+        try {
+            disposePane?.();
+        } catch {
+            // Already released.
+        }
         try {
             dispose?.();
         } catch {

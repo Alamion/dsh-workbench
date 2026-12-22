@@ -40,6 +40,29 @@ export interface SessionListSnapshot {
     readonly [key: string]: unknown;
 }
 
+/** Session lifecycle fields the pane home phase depends on. */
+export interface PaneSessionSnapshot {
+    blank?: boolean;
+    awaitingFirstTurn?: boolean;
+    running?: boolean;
+    promptAttempted?: boolean;
+    openState?: 'cold' | 'loading' | 'open' | 'error' | string;
+}
+
+/** Conversation activity fields the pane home phase depends on. */
+export interface PaneConversationSnapshot {
+    activeTargets?: { readonly size?: number } | ReadonlySet<string> | undefined;
+}
+
+/** Minimal selector-hook shape delivered by the host to session-scoped slots. */
+export type PaneSelectorHook<T> = <S>(select: (value: T) => S) => S;
+
+/** `ctx.slots` entry lookup/subscription used to reserve row space only for real consumers. */
+export interface SlotEntriesFace {
+    entries(name: string): readonly unknown[];
+    subscribe(name: string, listener: () => void): () => void;
+}
+
 /** A Host observable exposed to features (getSnapshot/subscribe pair). */
 export interface ObservableFace<T> {
     getSnapshot(): T;
@@ -110,6 +133,9 @@ export interface SidebarRightFace {
 export interface UiWorkspaceFace {
     selection?: ObservableFace<MainSelection>;
     openSession?(target: string): void;
+    /** Resolve/create the reusable blank session of a workspace without changing selection. */
+    connectWorkspace?(workspaceId: string): Promise<string>;
+    openWorkspace?(workspaceId: string, beforeOpen?: (sessionId: string) => void): Promise<void>;
 }
 
 export interface LocaleSnapshot {
@@ -127,6 +153,13 @@ export interface LocaleFace extends ObservableFace<LocaleSnapshot> {
 export interface HostProps {
     initialSessionId?: string;
     sessions?: SessionsFace;
+    /** Standard props available inside an explicitly bound session scope. */
+    sessionId?: string;
+    useSession?: PaneSelectorHook<PaneSessionSnapshot | undefined>;
+    useConversation?: PaneSelectorHook<PaneConversationSnapshot | undefined>;
+    useSessions?: PaneSelectorHook<{ byId?: Readonly<Record<string, SessionRow | undefined>> }>;
+    /** Slot registry entry view used for optional consumer occupancy. */
+    slots?: SlotEntriesFace;
     useSessionStatus?: (select: (snapshot: StatusMap) => StatusMap) => StatusMap;
     workspaces?: WorkspacesFace;
     uiWorkspace?: UiWorkspaceFace;
@@ -164,7 +197,7 @@ export interface SlotEntryOptions {
 }
 
 /** `ctx.slots` as far as the workbench uses it. */
-export interface SlotsFace {
+export interface SlotsFace extends SlotEntriesFace {
     inject(name: string, callback: () => () => void): () => void;
     register(options: SlotEntryOptions, component: ComponentType<HostProps>): () => void;
 }

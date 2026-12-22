@@ -279,3 +279,28 @@ In narrow mode tab drag is disabled (`allowTabDrag={!narrow}`), tabs use `flex:1
 long session titles visible on a 320 px phone and prevents a drag gesture from stealing the pan.
 Under 600 px the bar reserves 54 px for the host sidebar toggle and hides the pane-count hint; the
 dock button stays in the tab row and the host right sidebar opens as its own full-screen overlay.
+
+### 0.5.0 pane home and view utilities
+
+- `conversation.tsx:SessionPaneContent` is registered into the main entry's declared
+  `session-maybe` child `dsh-workbench.pane`. Rendered inside each pane's `SessionProvider`, it
+  reads that session's own `useSession` / `useConversation` / `useSessions` standard hooks and
+  computes `phase` / `hero` with the host formula (`settling` while a possibly non-blank session
+  loads, `hero` for a blank summary, `active` after activity). It then renders
+  `conversation.content` with `variant: 'embedded'`, the computed phase/hero and
+  `onWorkspaceSelected`, so the native centered hero, workspace row, input dock and composer dock
+  are shared by all inspected hosts (`0.2.2-rc.5`, `0.3.0-rc.4`). Missing hooks fall back to the
+  docked active composer.
+- Pane-local workspace picks: on 0.3 hosts `onWorkspaceSelected` resolves the blank with
+  `uiWorkspace.connectWorkspace`, adopts the draft and replaces the picking pane's shown session
+  (`replaceShownSession`), never the global `openWorkspace`. On 0.2.2 the native picker still calls
+  global `openWorkspace`; the pane arms an intent when the native hero workspace chip is
+  activated, ignores the focus-sync selection echo, and applies the resulting blank session only
+  to that pane. A pick whose blank session is already shown in another pane is blocked before the
+  host can move the draft into it (menu row order maps to `workspaces.list` when unfiltered).
+  Repeated picks of the same workspace are no-ops; other panes keep tabs, shown session and draft.
+- View row: main entry declares root list child `dsh-workbench.view.utilities`. Each pane's
+  `.wb-view-row` contains the optional private-adapter `ViewBar` and, when consumers exist
+  (`slots.entries(name).length > 0` via `useSlotOccupied`), the slot rendered with
+  `{ paneId: shownSessionId, row: rows[shownSessionId] }`. Without ViewBar tabs or consumers the
+  row is not rendered, and utilities render even when the private adapter is unavailable.

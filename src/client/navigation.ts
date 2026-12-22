@@ -25,7 +25,8 @@ export function useHostSelection(
     host: UiWorkspaceFace | undefined,
     ready: boolean,
     shown: TabKey | undefined,
-    setState: Dispatch<SetStateAction<LayoutState>>
+    setState: Dispatch<SetStateAction<LayoutState>>,
+    onUnhandledSelection?: (sessionId: string) => void
 ): void {
     const source = host?.selection;
     // Close, drag, picker and shortcuts all commit through the same layout.
@@ -51,8 +52,11 @@ export function useHostSelection(
             if (row?.startsWith('session:') || row?.startsWith('workspace:')) intent = row;
         };
         const unsubscribe = source.subscribe(() => {
-            if (!intent) return;
             const id = source.getSnapshot().sessionId;
+            if (!intent) {
+                if (typeof id === 'string' && id !== '') onUnhandledSelection?.(id);
+                return;
+            }
             const expected = intent;
             reset();
             if (id && (expected.startsWith('workspace:') || expected === `session:${id}`)) {
@@ -73,7 +77,7 @@ export function useHostSelection(
             window.removeEventListener('blur', reset);
             unsubscribe();
         };
-    }, [source, ready, setState]);
+    }, [source, ready, setState, onUnhandledSelection]);
 }
 
 /** DSH autofocuses its editor on mount. Only keyboard navigation owns this focus

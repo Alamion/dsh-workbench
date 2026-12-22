@@ -23,6 +23,19 @@ description: Work on the dsh-workbench pane workspace plugin (DSH main-area take
   `openSessionTab` to the restored layout before first render. Ordinary menu events
   stay mount-scoped. Verify split-pane focus, no duplicate, tab limit, native startup.
 - `src/client/workspace.tsx` — layout composition, narrow/maximize. Standalone; no Workflow import.
+  Owns pane-local workspace picks: `selectWorkspace` (0.3 `onWorkspaceSelected` via
+  `connectWorkspace` + draft adoption + `replaceShownSession`) and the 0.2.2
+  selection fallback armed by the native hero workspace chip. `interceptWorkspaceMenuPick`
+  blocks a pick whose workspace blank is already visible in another pane before the
+  host can adopt the draft into it.
+- `src/client/conversation.tsx` — `resolvePaneShell`, internal session-scoped
+  `SessionPaneContent` registered into declared child `dsh-workbench.pane` (reads
+  `useSession`/`useConversation`/`useSessions` per pane and renders embedded
+  `conversation.content` with computed `phase`/`hero` and `onWorkspaceSelected`),
+  `ViewBar`, `.wb-view-row` utilities slot rendering.
+  `VIEW_UTILITIES_SLOT = 'dsh-workbench.view.utilities'` is a declared root list child;
+  render it with `{ paneId: shownId, row: rows[shownId] }` only when
+  `useSlotOccupied` sees consumers (or ViewBar has tabs); no space without consumers.
 - `src/client/toolbar.tsx` — horizontal A without a visible heading; keep localized names and
   tooltips. Read `useSessionStatus` from root props, waiting before running before unread.
   Attention lists cover open tabs only. `src/client/layout/presets.ts` owns equal grids and
@@ -74,7 +87,25 @@ npm run format
   history.
 - List rows: use `sessions.list.getSnapshot().ids`; `byId` also holds retained fallback rows.
   Do not call `retain` before `phase === 'ready'` or reconcile tabs away while the catalog loads.
-- Pane content: `<SessionProvider session={{sessionId, binding}}>{renderFactorySlot('conversation.content', {variant:'embedded', phase:'active', hero:false})}</SessionProvider>`.
+- Pane content: `<SessionProvider session={{sessionId, binding}}>{renderSlot('dsh-workbench.pane', owner)}</SessionProvider>`.
+  The registered session-scoped `SessionPaneContent` computes `phase` (`settling` |
+  `hero` | `active`) and `hero` from that pane's own session hooks using the host
+  formula, then calls `renderFactorySlot('conversation.content', {variant:'embedded',
+phase, hero, onWorkspaceSelected})`. Never hardcode `hero:false` or use global
+  session state for a pane; native hero already includes workspace row/input/dock.
+- Host `conversation.content` factory props: 0.3.0-rc.4 accepts caller
+  `onWorkspaceSelected(workspaceId, adopt)`; 0.2.2-rc.5 ignores it and uses injected
+  `selectWorkspace` (global `openWorkspace`). Passing an injected prop name such as
+  `selectWorkspace` trips `assertNoPropOverlap`; only pass factory inputs. Do not add
+  a second workspace selector row.
+- Verified hosts: 0.2.2-rc.5 and 0.3.0-rc.4. Both expose `connectWorkspace`,
+  `entries`/`subscribe` on slots, and session standard hooks. 0.3.0 marks embedded
+  content with `data-conversation-variant="embedded"`.
+- Optional slot `dsh-workbench.view.utilities` is declared in the main entry
+  `children` as `{kind:'list', scope:'root'}`; consumers register with
+  `ctx.slots.inject('dsh-workbench.view.utilities', () => ctx.slots.register(...))`.
+  Hidden/absent without entries; `Pane` uses `slots.entries/subscribe` occupancy and
+  passes `paneId: shownId` (session id, never group id), `row: rows[shownId]`.
 - Context menu is optional: contribute on `target: 'session'` via `ctx.get('contextMenus')`;
   talk to the mounted workspace through `window` events (`dsh-workbench:open-session`,
   `dsh-workbench:toggle-lock`).
@@ -90,6 +121,11 @@ npm run format
 - Divider drag past a pane minimum by 80 px folds that pane to the 28 px strip (groups only; nested
   splits clamp); Enter on a focused divider folds the primary side.
 - Hidden panes (maximize/narrow) stay mounted with `display:none` to keep their references.
+- Pane hero/active is per-session, never global; `settling` hides the composer while a
+  possibly non-blank session loads (summary-blank exempt). Workspace picks are pane-local;
+  never call global `openWorkspace` from our own handler and never adopt a draft into a
+  session already open in another pane. View utilities take no row space without consumers;
+  their `paneId` prop is the shown session id.
 - Limits 6 panes / 12 open tabs; split/add disabled at the limit.
   `canApplyDrop` checks new sidebar keys even on edge splits; moving an existing tab at the cap
   remains legal within the pane limit. `tests/actions.test.ts` checks the resulting layout against
@@ -116,9 +152,14 @@ npm run format
 
 ## Verification
 
-- `dsh plugin --profile web add "$PWD/alamion-dsh-workbench-0.4.2.tgz"` into a clean
+- `dsh plugin --profile web add "$PWD/alamion-dsh-workbench-0.5.0.tgz"` into a clean
   profile; verify on **a fresh port each build** — the host concatenates client bundles per origin
   and the browser caches them, so a restart on the same port may run stale code.
+- Verify hero/active per pane: blank pane shows centered hero with one native workspace row
+  and dock; send moves composer to bottom; reload restores draft; repeated same-workspace
+  pick is a no-op; picking a workspace whose blank is shown in another pane leaves both
+  panes/drafts unchanged; utilities slot appears only with a consumer and receives the shown
+  session id/row. Check both 0.2.2-rc.5 and 0.3.0-rc.4 in isolated `DSH_HOME` profiles.
 - Browser-relay `eval` may be an isolated JS world: temporary diagnostics written as
   `window.__x` by the app are invisible there. Use DOM dataset attributes instead.
 - Probe profile: `DSH_HOME=~/.local/share/dsh-probe`, key `LITELLM_ANOTHER_KEY` from the migration

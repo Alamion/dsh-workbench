@@ -10,6 +10,7 @@ import {
     collapseByDrag,
     collapsePrimary,
     openSessionTab,
+    replaceShownSession,
 } from '../src/client/layout/actions';
 import { MAX_GROUPS, MAX_OPEN_TABS } from '../src/client/layout/limits';
 import { decodeLayoutState } from '../src/client/layout/store';
@@ -315,5 +316,43 @@ describe('divider collapse', () => {
         const next = collapsePrimary(state, [], 0, [300, 500]);
         expect(next).not.toBeNull();
         expect(groupsInOrder(next!.root)[0]!.collapsed).toBe(true);
+    });
+});
+
+describe('replaceShownSession', () => {
+    it('replaces the shown tab of one group in place', () => {
+        const root: LayoutNode = {
+            type: 'split',
+            direction: 'row',
+            children: [makeGroup(['s:a', 's:x'], 'g1'), makeGroup(['s:b'], 'g2')],
+            weights: [1, 1],
+        };
+        const state = stateWith(root, {
+            recent: ['s:a', 's:x', 's:b'],
+            locked: ['s:a'],
+            views: { a: 'chat', b: 'trajectory' },
+        });
+        const next = replaceShownSession(state, 'g1', 'a', 'c');
+        expect(groupsInOrder(next.root)[0]).toEqual({
+            type: 'group',
+            id: 'g1',
+            tabs: ['s:c', 's:x'],
+            shown: 's:c',
+        });
+        expect(groupsInOrder(next.root)[1]!.tabs).toEqual(['s:b']);
+        expect(next.recent[0]).toBe('s:c');
+        expect(next.recent).not.toContain('s:a');
+        expect(next.locked).toEqual(['s:c']);
+        expect(next.views).toEqual({ b: 'trajectory' });
+        expect(decodeLayoutState(next)).not.toBeNull();
+    });
+
+    it('reveals a session already open in the same group and refuses a stale shown id', () => {
+        const state = stateWith(makeGroup(['s:a', 's:c'], 'g1'));
+        const revealed = replaceShownSession(state, 'g1', 'a', 'c');
+        expect(groupsInOrder(revealed.root)[0]!.shown).toBe('s:c');
+        expect(groupsInOrder(revealed.root)[0]!.tabs).toEqual(['s:a', 's:c']);
+        expect(replaceShownSession(revealed, 'g1', 'a', 'b')).toBe(revealed);
+        expect(replaceShownSession(revealed, 'g1', 'c', 'c')).toBe(revealed);
     });
 });

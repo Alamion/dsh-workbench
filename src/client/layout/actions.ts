@@ -20,6 +20,7 @@ import {
     placeTab,
     pruneLayout,
     removeTab,
+    replaceShownTabKey,
     setCollapsed,
     setShown,
     setWeightsAt,
@@ -165,6 +166,37 @@ export function activateTab(state: LayoutState, groupId: string, key: TabKey): L
         ...state,
         root: setShown(state.root, group.id, key),
         recent: recentWith(state.recent, key),
+    };
+}
+
+/**
+ * Replace the shown session of a pane with another session, keeping the tab in
+ * place. Refuses when the pane no longer shows `fromSessionId`; an already open
+ * `toSessionId` in the same pane is simply revealed.
+ */
+export function replaceShownSession(
+    state: LayoutState,
+    groupId: string,
+    fromSessionId: string,
+    toSessionId: string
+): LayoutState {
+    const from = sessionKey(fromSessionId);
+    const to = sessionKey(toSessionId);
+    if (from === to) return state;
+    const group = findGroup(state.root, groupId);
+    if (group === undefined || group.shown !== from) return state;
+    if (group.tabs.includes(to)) return activateTab(state, groupId, to);
+    const root = replaceShownTabKey(state.root, groupId, from, to);
+    if (root === state.root) return state;
+    const views = Object.fromEntries(
+        Object.entries(state.views).filter(([id]) => id !== fromSessionId)
+    );
+    return {
+        ...state,
+        root,
+        recent: [to, ...state.recent.filter((key) => key !== from && key !== to)],
+        locked: state.locked.map((key) => (key === from ? to : key)),
+        views,
     };
 }
 

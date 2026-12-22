@@ -20,12 +20,13 @@ follow the host locale.
 
 ## Install
 
-Tested with **DSH 0.2.2-rc.5**. Download `alamion-dsh-workbench-0.4.2.tgz` from
+Tested with **DSH 0.2.2-rc.5** and **DSH 0.3.0-rc.4**. Download
+`alamion-dsh-workbench-0.5.0.tgz` from
 [Releases](https://github.com/Alamion/dsh-workbench/releases) or build it below.
 From the directory containing the archive:
 
 ```sh
-dsh plugin --profile web add "$PWD/alamion-dsh-workbench-0.4.2.tgz"
+dsh plugin --profile web add "$PWD/alamion-dsh-workbench-0.5.0.tgz"
 ```
 
 Restart DSH Web with the same profile and reload the browser. Choose a conversation
@@ -48,8 +49,15 @@ local storage (`dsh-workbench:layout:v1`), separately for each origin.
   Use the arrow keys, Home and End on a focused tab, or Alt+Left/Right outside text fields.
 - Jump to running sessions and sessions waiting for input from the toolbar. On narrow
   screens the focused pane stays visible and the tab strip scrolls.
+- Each pane shows the native centered hero for a blank session: workspace row,
+  composer input and input dock insertions. After the first message the composer docks at
+  the bottom of the same pane. Drafts stay with their session, and a workspace pick in one
+  pane only changes that pane.
 - The optional [Workflow board](https://github.com/Alamion/dsh-workflow) can reveal
   a session in its existing pane. Close a tab first if all twelve slots are occupied.
+- Plugins can contribute controls beside the per-pane view switcher through the optional
+  root list slot `dsh-workbench.view.utilities`. It receives `{ paneId, row }`, where
+  `paneId` is the shown session id. Without consumers the slot takes no space.
 
 The per-pane view switcher depends on DSH internals and may disappear on other versions.
 See [architecture](docs/ARCHITECTURE.md) for the adapter and layout model.

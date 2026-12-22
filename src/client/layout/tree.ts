@@ -526,3 +526,20 @@ export function setShown(root: LayoutNode | null, groupId: string, key: TabKey):
     if (!root || !group || !group.tabs.includes(key) || group.shown === key) return root;
     return replaceNode(root, group, { type: 'group', id: group.id, tabs: group.tabs, shown: key });
 }
+
+/** Replace the shown tab key of a group in place, keeping its position and pane state. */
+export function replaceShownTabKey(
+    root: LayoutNode | null,
+    groupId: string,
+    from: TabKey,
+    to: TabKey
+): LayoutNode | null {
+    const group = findGroup(root, groupId);
+    if (!root || !group || group.shown !== from || from === to || group.tabs.includes(to))
+        return root;
+    return replaceNode(root, group, {
+        ...group,
+        tabs: group.tabs.map((tab) => (tab === from ? to : tab)),
+        shown: to,
+    });
+}

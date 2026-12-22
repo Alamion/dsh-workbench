@@ -47,6 +47,10 @@ function installGeometry(): void {
 
 function fakeCtx(hasMenus: boolean) {
     const registered: unknown[] = [];
+    const slotRegistrations: Array<{
+        options: { name: string; children?: Record<string, unknown> };
+        component: (props: HostProps) => React.ReactNode;
+    }> = [];
     const menu = {
         register: (contribution: unknown) => {
             registered.push(contribution);
@@ -60,10 +64,16 @@ function fakeCtx(hasMenus: boolean) {
             callback();
             return () => {};
         },
-        register: (_options: unknown, component: (props: HostProps) => React.ReactNode) => {
-            Entry = component;
+        register: (
+            options: { name: string; children?: Record<string, unknown> },
+            component: (props: HostProps) => React.ReactNode
+        ) => {
+            slotRegistrations.push({ options, component });
+            if (options.name === 'main') Entry = component;
             return () => {};
         },
+        entries: () => [],
+        subscribe: () => () => {},
     };
     const ctx = {
         slots,
@@ -77,6 +87,7 @@ function fakeCtx(hasMenus: boolean) {
     return {
         ctx,
         registered,
+        slotRegistrations,
         menu,
         entry: () => {
             if (Entry === null) throw new Error('entry not registered');
@@ -131,6 +142,14 @@ describe('installWorkspace', () => {
         render(<Entry {...hostProps} />);
         await screen.findByText('Session A');
 
+        const main = fake.slotRegistrations.find((item) => item.options.name === 'main');
+        expect(main?.options.children).toMatchObject({
+            'dsh-workbench.pane': { kind: 'single', scope: 'session-maybe' },
+            'dsh-workbench.view.utilities': { kind: 'list', scope: 'root' },
+        });
+        expect(
+            fake.slotRegistrations.some((item) => item.options.name === 'dsh-workbench.pane')
+        ).toBe(true);
         expect(fake.registered).toHaveLength(1);
         const contribution = fake.registered[0] as {
             resolve: (target: { sessionId: string }) => Array<{ label: string; run?: () => void }>;
