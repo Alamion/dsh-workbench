@@ -58,6 +58,11 @@ description: Work on the dsh-workbench pane workspace plugin (DSH main-area take
   sidebar-toggle controls. Match no generated classes/localized text and use no timers;
   keyboard intent survives async selection (no keyup reset). No gesture means ignored
   startup echo; the selected session opens via `openSessionTab` in the active pane only.
+  Message Edit 1.8.1 also requests native selection inside `.wb-pane`: watch
+  `.mtx-row` submit/retry, Ctrl/Meta+Enter, `.mtx-ring` and non-dragged graph
+  cards (pointer capture on graph). Keep copy/cancel inert. Exercise a real
+  edited turn, both arrows and graph navigation; sidebar selection alone is
+  insufficient. See `tests/workspace-drag.test.tsx`.
 - `src/client/layout/` — `tree.ts` (split tree, rects, lock helpers), `geometry.ts` (fit/move),
   `dropTargets.ts` (`edgeAt`/`bodyTarget`), `limits.ts`, `retain.ts`, `store.ts`.
 - `src/client/styles.ts` — the single injected stylesheet (DSH tokens only).
@@ -160,7 +165,7 @@ phase, hero, onWorkspaceSelected})`. Never hardcode `hero:false` or use global
 
 ## Verification
 
-- `dsh plugin --profile web add "$PWD/alamion-dsh-workbench-0.5.1.tgz"` into a clean
+- `dsh plugin --profile web add "$PWD/alamion-dsh-workbench-0.5.2.tgz"` into a clean
   profile; verify on **a fresh port each build** — the host concatenates client bundles per origin
   and the browser caches them, so a restart on the same port may run stale code.
 - Verify explicit host entry gestures on 0.3.0-rc.4 standalone: brand button, sidebar New

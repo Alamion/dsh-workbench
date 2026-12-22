@@ -36,3 +36,10 @@
       verification on DSH 0.3.0-rc.4 standalone (brand, top New Session, Add workspace,
       treeitem row, startup/reload, pane independence); evidence `tmp/evidence-0.5.1/`.
       Also smoke-checked brand/top New Session on DSH 0.2.2-rc.5 without errors.
+- [x] T016 Message Edit 1.8.1 calls `uiWorkspace.openSession`
+      after editing or selecting a version, but `src/client/navigation.ts` ignores
+      pane buttons. Reuse `useHostSelection` → `openSessionTab` for these explicit
+      gestures only. Test version changes without following startup echoes or copies.
+      0.5.2: `npm run verify` 130 tests. Chromium on an isolated host
+      with only the browser's Workbench module replaced: edit, both ring arrows
+      and graph return passed, wide/light and narrow/dark inspected.

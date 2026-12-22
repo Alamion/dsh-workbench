@@ -1,6 +1,6 @@
 {
     "name": "@alamion/dsh-workbench",
-    "version": "0.5.1",
+    "version": "0.5.2",
     "private": true,
     "description": "Work in multiple DeepSeek Harness conversations with tabs, split panes and saved layouts.",
     "author": "Alamion",

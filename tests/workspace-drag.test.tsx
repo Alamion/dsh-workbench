@@ -885,6 +885,29 @@ describe('dragging a tab between panes', () => {
             holder.remove();
         });
 
+        it('follows explicit Message Edit versions but not copy or a dragged card', async () => {
+            localStorage.setItem('dsh-workbench:layout:v1', JSON.stringify(twoPaneLayout));
+            const selection = selectionHost('a');
+            render(<Workspace {...host} uiWorkspace={selection.uiWorkspace} />);
+            await waitFor(() => expect(document.querySelectorAll('.wb-pane')).toHaveLength(2));
+            const holder = append(
+                '<div class="wb-pane"><div class="mtx-row"><button data-act="copy"></button><button class="mtx-btn" data-primary></button></div><div class="mtx-graph"><div class="mtx-card" data-dragging></div></div></div>'
+            );
+            fireEvent.click(holder.querySelector('[data-act]')!);
+            selection.select('b');
+            fireEvent.pointerDown(holder.querySelector('.mtx-card')!);
+            fireEvent.pointerUp(holder.querySelector('.mtx-graph')!);
+            selection.select('d');
+            expect(document.querySelectorAll('.wb-tab')).toHaveLength(2);
+            fireEvent.click(holder.querySelector('[data-primary]')!);
+            selection.select('b');
+            await waitFor(() =>
+                expect(tabByTitle('Session B').hasAttribute('data-active')).toBe(true)
+            );
+            expect(tabByTitle('Session C').hasAttribute('data-active')).toBe(true);
+            holder.remove();
+        });
+
         it('opens the top sidebar New Session blank in the focused pane only', async () => {
             localStorage.setItem('dsh-workbench:layout:v1', JSON.stringify(twoPaneLayout));
             const hostSelection = selectionHost('a');

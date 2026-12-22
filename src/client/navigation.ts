@@ -40,14 +40,47 @@ export function useHostSelection(
     useEffect(() => {
         if (!source?.subscribe || !ready) return;
         let intent: string | null = null;
+        let versionCard: Element | null = null;
         const reset = () => {
             intent = null;
+            versionCard = null;
+        };
+        // Message Edit captures the pointer on its graph, then navigates on
+        // release unless the card was dragged. The click target is the graph.
+        const release = () => {
+            const picked = versionCard && !versionCard.hasAttribute('data-dragging');
+            reset();
+            if (picked) intent = 'host';
         };
         const arm = (event: Event) => {
+            if (
+                event.type === 'click' &&
+                event.target instanceof Element &&
+                event.target.matches('.wb-pane .mtx-graph')
+            )
+                return;
             reset();
             if (event instanceof KeyboardEvent && !['Enter', ' '].includes(event.key)) return;
             if (event instanceof MouseEvent && event.button !== 0) return;
             if (!(event.target instanceof Element)) return;
+            const target = event.target;
+            if (target.closest('.wb-pane')) {
+                if (event.type === 'pointerdown') {
+                    versionCard = target.closest('.mtx-graph .mtx-card:not([data-deleted])');
+                }
+                if (
+                    (event instanceof KeyboardEvent &&
+                        event.key === 'Enter' &&
+                        (event.ctrlKey || event.metaKey) &&
+                        target.matches('.mtx-editor .mtx-textarea')) ||
+                    target.closest(
+                        '.mtx-row .mtx-btn[data-primary], .mtx-row [data-act="retry"], .mtx-ring button'
+                    )
+                ) {
+                    intent = 'host';
+                    return;
+                }
+            }
             const row = event.target.closest<HTMLElement>('[data-row-key]')?.dataset.rowKey;
             if (row?.startsWith('session:') || row?.startsWith('workspace:')) {
                 intent = row;
@@ -94,7 +127,8 @@ export function useHostSelection(
                 setState((previous) => openSessionTab(previous, id));
             }
         });
-        const cancel = ['dragstart', 'pointercancel', 'pointerup'] as const;
+        const cancel = ['dragstart', 'pointercancel'] as const;
+        document.addEventListener('pointerup', release, true);
         // Keyboard activation keeps its intent through the follow-up click and
         // async host navigation; the next gesture or blur resets it.
         document.addEventListener('pointerdown', arm, true);
@@ -103,6 +137,7 @@ export function useHostSelection(
         for (const name of cancel) document.addEventListener(name, reset, true);
         window.addEventListener('blur', reset);
         return () => {
+            document.removeEventListener('pointerup', release, true);
             document.removeEventListener('pointerdown', arm, true);
             document.removeEventListener('click', arm, true);
             document.removeEventListener('keydown', arm, true);
