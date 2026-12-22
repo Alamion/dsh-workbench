@@ -95,6 +95,19 @@ scope: 'root' }`.
     `paneId` is the shown session id; `row` is the session row object (or undefined
     if not listed). Without ViewBar and without utilities, render nothing.
 
+## 0.5.1 follow-up: host entry gestures
+
+- Reuse one `uiWorkspace.selection` subscription in `navigation.ts:useHostSelection`.
+- Extend gesture arms after existing row matching: stable slot anchors
+  (`sidebar.brand.mark` / `sidebar.brand.name` inside a button,
+  `sidebar.session.action`, `shell.leading`) and buttons inside host `role="dialog"`;
+  exclude `.wb-root`, `.wb-menu` portals, copy-version and sidebar-toggle.
+- Keep no-gesture notifications ignored; keep `openSessionTab` so new blanks open in the
+  active pane only. Remove keyup reset so keyboard-activated async selection survives.
+- Tests: unit/jsdom host-entry gestures; isolated DSH 0.3.0-rc.4 standalone browser checks for
+  brand, top New Session, treeitem row, two-pane isolation, Add-workspace dialog confirmation,
+  and reload/startup echo.
+
 ## Verification plan
 
 - `npm run verify`.

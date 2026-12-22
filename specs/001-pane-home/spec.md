@@ -67,6 +67,19 @@ switcher.
 - FR-8: Existing layout limits, persistence key, drag/resize/collapse/narrow
   behavior and public navigation events remain unchanged.
 
+## 0.5.1 follow-up: host session-creation gestures
+
+- FR-9: In DSH 0.3.0-rc.4 standalone, explicit clicks/keyboard activation of the sidebar brand
+  button, the sidebar top New Session button, and the confirmation of the Add-workspace
+  directory dialog must open/reveal the created or selected blank in the active Workbench pane
+  (including from the empty "no sessions" layout), even though they do not click a
+  `[data-row-key]` treeitem row.
+- FR-10: Gesture recognition uses stable slot/ARIA/DOM seams only — no generated CSS-module
+  classes, no localized strings, no timers. It excludes Workbench controls/portals and
+  non-session controls (sidebar toggle, copy-version).
+- FR-11: Startup selection echoes without an explicit gesture stay ignored; explicit gestures
+  open only in the active pane and preserve other panes, their drafts and layout.
+
 ## Non-goals
 
 - Publishing, tagging, committing, or modifying host packages.

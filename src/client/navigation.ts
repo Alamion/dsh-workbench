@@ -49,7 +49,33 @@ export function useHostSelection(
             if (event instanceof MouseEvent && event.button !== 0) return;
             if (!(event.target instanceof Element)) return;
             const row = event.target.closest<HTMLElement>('[data-row-key]')?.dataset.rowKey;
-            if (row?.startsWith('session:') || row?.startsWith('workspace:')) intent = row;
+            if (row?.startsWith('session:') || row?.startsWith('workspace:')) {
+                intent = row;
+                return;
+            }
+            // Explicit host controls that create or select a session (the brand
+            // shortcut, the sidebar New Session button, a workspace-picker dialog
+            // confirmation, and other host buttons) use stable slot/DOM seams,
+            // never generated class names or localized copy. Workbench's own
+            // controls and portals are excluded.
+            const button = event.target.closest<HTMLElement>(
+                'button, [role="button"], [role="menuitem"], [role="option"]'
+            );
+            if (button === null) return;
+            if (button.closest('.wb-root, .wb-menu') !== null) return;
+            if (button.closest('[data-copy-version]') !== null) return;
+            if (button.closest('[data-sidebar-opener]') !== null) return;
+            if (
+                button.querySelector(
+                    '[data-slot="sidebar.brand.mark"], [data-slot="sidebar.brand.name"]'
+                ) !== null ||
+                button.closest(
+                    '[data-slot="sidebar.session.action"], [data-slot-children="sidebar.session.action"], [data-slot="shell.leading"]'
+                ) !== null ||
+                button.closest('[role="dialog"]') !== null
+            ) {
+                intent = 'host';
+            }
         };
         const unsubscribe = source.subscribe(() => {
             const id = source.getSnapshot().sessionId;
@@ -59,11 +85,18 @@ export function useHostSelection(
             }
             const expected = intent;
             reset();
-            if (id && (expected.startsWith('workspace:') || expected === `session:${id}`)) {
+            if (!id) return;
+            if (expected === 'host' || expected.startsWith('workspace:')) {
+                setState((previous) => openSessionTab(previous, id));
+                return;
+            }
+            if (expected === `session:${id}`) {
                 setState((previous) => openSessionTab(previous, id));
             }
         });
-        const cancel = ['dragstart', 'pointercancel', 'pointerup', 'keyup'] as const;
+        const cancel = ['dragstart', 'pointercancel', 'pointerup'] as const;
+        // Keyboard activation keeps its intent through the follow-up click and
+        // async host navigation; the next gesture or blur resets it.
         document.addEventListener('pointerdown', arm, true);
         document.addEventListener('click', arm, true);
         document.addEventListener('keydown', arm, true);

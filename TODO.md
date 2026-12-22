@@ -1,5 +1,13 @@
 # TODO
 
+## Host entry gestures (0.5.1 candidate)
+
+- [x] `useHostSelection` follows explicit brand, sidebar New Session, shell-leading New
+      session and host-dialog (Add workspace) gestures via stable slot/ARIA seams; startup echo
+      without a gesture stays ignored; new blanks open in the active pane only
+- [x] unit/jsdom coverage: startup echo, brand, top New Session in two panes, Add dialog,
+      keyboard activation, unrelated buttons and cancelled pointer gestures
+
 ## Pane home and view utilities (0.5.0 candidate)
 
 - [x] embedded panes render the native centered blank hero (workspace row, input, dock) per
@@ -31,7 +39,7 @@ DSH unmounts `Workspace` when another main panel is shown. Extend the existing
 `dsh-workbench:open-session` intent at `install.tsx` lifetime, reuse `loadLayout`,
 tab limits and `openSessionTab` during layout initialization. No Workflow import or startup selection echo.
 Verified in isolated DSH: existing tab, two-pane focus, capacity veto and reopen at limit;
-110 tests passed. Migration workspace evidence `tmp/stage-c/c5-ru-split.png`.
+110 tests passed. Isolated browser evidence retained in scratch.
 
 ## Stage B — prototype review
 
@@ -43,11 +51,11 @@ toolbar and status markers in memory at preview build time, outside the shipping
 Review before changing production: 2×2 → 3×2 → undo, find a hidden waiting tab, compare focus.
 Preview ready for selection. Chrome: eight tabs retained, hidden waiting chat revealed, reload,
 Ctrl+Z and toolbar undo checked. 54 combinations (A/B/C × ru/en/zh × light/dark × 1440/420/320);
-evidence in migration workspace `tmp/stage-b/`. Approved: horizontal A, omit the visible title.
+evidence in isolated scratch. Approved: horizontal A, omit the visible title.
 Reuse `workspace.tsx` bar, `pane.tsx` tabs, DSH `useSessionStatus`, `openSessionTab` and
 the existing geometry/store. Add preset transitions and bounded layout undo, preserving
 membership and locks. Isolated rc.5 without Workflow: six sessions, grid undo, reload, running
-list, Escape, completion, ru/en/zh × 1440/420/320 × light/dark. Evidence: migration workspace
+list, Escape, completion, ru/en/zh × 1440/420/320 × light/dark. Evidence: isolated scratch
 `tmp/stage-b/live.jpg`, `tmp/stage-b/active.jpg`. Waiting priority/reveal checked in jsdom;
 live pending interaction remains to exercise. Integrated toolbar accepted by the maintainer.
 
@@ -58,7 +66,7 @@ Extracted pane UI, conversation rendering, navigation and divider handling from
 `src/client/workspace.tsx`. Pruning reuses the catalogue snapshot from `src/client/hooks.ts`.
 `npm run verify`: 109 tests. Isolated rc.5 / Chrome: sidebar, arrows, input focus, edge split,
 resize, maximize, reload, dock, narrow focus, portal and Escape in ru/en/zh × 1440/420 × light/dark.
-Evidence in migration workspace `tmp/stage-a/`. Review point before phase B: same gestures,
+Evidence retained in isolated scratch. Review point before phase B: same gestures,
 fewer host calls; compare browser task time and post-GC heap, not total system RAM.
 
 ## Layout admission review

@@ -280,6 +280,19 @@ long session titles visible on a 320 px phone and prevents a drag gesture from s
 Under 600 px the bar reserves 54 px for the host sidebar toggle and hides the pane-count hint; the
 dock button stays in the tab row and the host right sidebar opens as its own full-screen overlay.
 
+### 0.5.1 host session-creation gestures
+
+`navigation.ts:useHostSelection` recognizes explicit host session-selection gestures in addition
+to `[data-row-key]` rows: the sidebar brand shortcut (a button containing its documented
+`sidebar.brand.mark` / `sidebar.brand.name` slot anchors), the sidebar New-session action button
+(inside the documented `sidebar.session.action` slot anchor), the desktop shell-leading New
+session control, and confirmations inside a host `role="dialog"` (the Add-workspace directory flow).
+Workbench-controlled buttons, portaled `.wb-menu` menus, the sidebar toggle and copy-version
+buttons are excluded. A gesture opens the selected session with `openSessionTab` in the active
+pane only; a selection notification without a gesture (startup echo) is ignored. No generated CSS
+classes, localized strings or timers are used, and keyboard activation keeps its intent through
+the asynchronous host selection.
+
 ### 0.5.0 pane home and view utilities
 
 - `conversation.tsx:SessionPaneContent` is registered into the main entry's declared

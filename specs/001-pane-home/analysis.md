@@ -41,3 +41,27 @@
 - Limitation: pixel review through the available vision bridge was blocked by its
   provider region error; real-browser DOM, computed geometry and screenshots were
   retained, and automated checks inspected the rendered states.
+
+## 0.5.1 host entry gestures analysis
+
+- Root cause: `useHostSelection` armed intent only for `[data-row-key]` session/workspace
+  rows. The brand shortcut, sidebar New Session button, and Add-workspace dialog confirmation
+  call `uiWorkspace.startSession`/`openWorkspace` and change `uiWorkspace.selection` without
+  touching a `[data-row-key]` row, so the selection was treated as unhandled/startup echo.
+- Fix: classify explicit host controls using stable slot anchors (`sidebar.brand.mark`,
+  `sidebar.brand.name`, `sidebar.session.action`, `shell.leading`) and host `role="dialog"`
+  buttons outside `.wb-root`/`.wb-menu`; keep row matching; exclude copy-version/sidebar-toggle;
+  treat selected sessions as open in the active pane via existing `openSessionTab` (pane
+  independence unchanged). Keyboard activation must not be cancelled by `keyup` before async
+  host navigation lands.
+- Risks checked: no gesture means no intent (startup echo ignored); Workbench menu portals are
+  outside root DOM and must be excluded; unrelated buttons/cancelled pointer gestures do not
+  open sessions; Add-workspace dialog uses a body portal with `role="dialog"`.
+- Verification (0.5.1): `npm run verify` passed (129 tests). Isolated DSH 0.3.0-rc.4
+  standalone real-browser checks passed for brand from empty Workbench, top sidebar New
+  Session from empty Workbench, treeitem row click, two-pane brand isolation (second pane
+  unchanged), Add-workspace dialog confirmation creating/opening the new workspace blank,
+  and reload/startup echo with exactly one restored tab. DSH 0.2.2-rc.5 smoke for brand
+  and top New Session passed. Evidence `tmp/evidence-0.5.1/`; package
+  `tmp/alamion-dsh-workbench-0.5.1.tgz` has the same six expected files. No console/page
+  errors; pixel review limitation above remains.

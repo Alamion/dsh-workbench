@@ -21,12 +21,12 @@ follow the host locale.
 ## Install
 
 Tested with **DSH 0.2.2-rc.5** and **DSH 0.3.0-rc.4**. Download
-`alamion-dsh-workbench-0.5.0.tgz` from
+`alamion-dsh-workbench-0.5.1.tgz` from
 [Releases](https://github.com/Alamion/dsh-workbench/releases) or build it below.
 From the directory containing the archive:
 
 ```sh
-dsh plugin --profile web add "$PWD/alamion-dsh-workbench-0.5.0.tgz"
+dsh plugin --profile web add "$PWD/alamion-dsh-workbench-0.5.1.tgz"
 ```
 
 Restart DSH Web with the same profile and reload the browser. Choose a conversation

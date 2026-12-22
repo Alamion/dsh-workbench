@@ -818,4 +818,146 @@ describe('dragging a tab between panes', () => {
         await waitFor(() => expect(screen.queryByText('Session C')).toBeNull());
         expect(screen.queryByText('Session D')).not.toBeNull();
     });
+
+    describe('host entry gestures', () => {
+        const selectionHost = (initialId?: string) => {
+            let selected = initialId;
+            const listeners = new Set<() => void>();
+            const uiWorkspace: UiWorkspaceFace = {
+                selection: {
+                    getSnapshot: () => ({ sessionId: selected }),
+                    subscribe: (listener) => {
+                        listeners.add(listener);
+                        return () => listeners.delete(listener);
+                    },
+                },
+            };
+            return {
+                uiWorkspace,
+                select(id: string) {
+                    selected = id;
+                    for (const listener of listeners) listener();
+                },
+            };
+        };
+
+        const twoPaneLayout = {
+            version: 1,
+            state: {
+                root: {
+                    type: 'split',
+                    direction: 'row',
+                    children: [
+                        { type: 'group', id: 'g1', tabs: ['s:a'], shown: 's:a' },
+                        { type: 'group', id: 'g2', tabs: ['s:c'], shown: 's:c' },
+                    ],
+                    weights: [1, 1],
+                },
+                recent: ['s:a', 's:c'],
+                locked: [],
+                maximized: null,
+                views: {},
+            },
+        };
+
+        const append = (html: string): HTMLElement => {
+            const holder = document.createElement('div');
+            holder.innerHTML = html;
+            document.body.appendChild(holder);
+            return holder;
+        };
+
+        it('ignores a startup echo without a gesture, then opens the brand shortcut blank', async () => {
+            const hostSelection = selectionHost('a');
+            render(<Workspace {...host} uiWorkspace={hostSelection.uiWorkspace} />);
+            await waitFor(() => expect(document.querySelector('.wb-root')).not.toBeNull());
+            hostSelection.select('d');
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            expect(document.querySelectorAll('.wb-tab')).toHaveLength(0);
+
+            const holder = append(
+                '<button type="button"><span data-slot="sidebar.brand.mark"></span></button>'
+            );
+            fireEvent.click(holder.querySelector('[data-slot="sidebar.brand.mark"]')!);
+            hostSelection.select('d');
+            await screen.findByText('Session D');
+            expect(tabByTitle('Session D').getAttribute('aria-selected')).toBe('true');
+            holder.remove();
+        });
+
+        it('opens the top sidebar New Session blank in the focused pane only', async () => {
+            localStorage.setItem('dsh-workbench:layout:v1', JSON.stringify(twoPaneLayout));
+            const hostSelection = selectionHost('a');
+            render(<Workspace {...host} uiWorkspace={hostSelection.uiWorkspace} />);
+            await waitFor(() => expect(document.querySelectorAll('.wb-pane')).toHaveLength(2));
+            const holder = append(
+                '<div data-slot="sidebar.session.action"><button type="button"><span></span></button></div>'
+            );
+            fireEvent.click(holder.querySelector('button span')!);
+            hostSelection.select('d');
+            await waitFor(() =>
+                expect(document.querySelectorAll('.wb-pane')[0]?.textContent).toContain('Session D')
+            );
+            expect(document.querySelectorAll('.wb-pane')[1]?.textContent).toContain('Session C');
+            expect(document.querySelectorAll('.wb-pane')[1]?.textContent).not.toContain(
+                'Session D'
+            );
+            holder.remove();
+        });
+
+        it('opens a new workspace blank confirmed in a host dialog', async () => {
+            localStorage.setItem('dsh-workbench:layout:v1', JSON.stringify(twoPaneLayout));
+            const hostSelection = selectionHost('a');
+            render(<Workspace {...host} uiWorkspace={hostSelection.uiWorkspace} />);
+            await waitFor(() => expect(document.querySelectorAll('.wb-pane')).toHaveLength(2));
+            const holder = append(
+                '<div role="dialog"><button type="button"><span>Open</span></button></div>'
+            );
+            fireEvent.click(holder.querySelector('button span')!);
+            hostSelection.select('d');
+            await waitFor(() =>
+                expect(document.querySelectorAll('.wb-pane')[0]?.textContent).toContain('Session D')
+            );
+            expect(document.querySelectorAll('.wb-pane')[1]?.textContent).toContain('Session C');
+            holder.remove();
+        });
+
+        it('keeps keyboard activation of a host shortcut through async selection', async () => {
+            const hostSelection = selectionHost('a');
+            render(<Workspace {...host} uiWorkspace={hostSelection.uiWorkspace} />);
+            await waitFor(() => expect(document.querySelector('.wb-root')).not.toBeNull());
+            const holder = append(
+                '<button type="button"><span data-slot="sidebar.brand.name"></span></button>'
+            );
+            fireEvent.keyDown(holder.querySelector('[data-slot="sidebar.brand.name"]')!, {
+                key: 'Enter',
+            });
+            hostSelection.select('d');
+            await screen.findByText('Session D');
+            holder.remove();
+        });
+
+        it('ignores unrelated buttons and cancelled pointer gestures', async () => {
+            const hostSelection = selectionHost('a');
+            render(<Workspace {...host} uiWorkspace={hostSelection.uiWorkspace} />);
+            await waitFor(() => expect(document.querySelector('.wb-root')).not.toBeNull());
+            const unrelated = append('<button type="button"><span>Other</span></button>');
+            fireEvent.click(unrelated.querySelector('span')!);
+            hostSelection.select('d');
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            expect(document.querySelectorAll('.wb-tab')).toHaveLength(0);
+            unrelated.remove();
+
+            const brand = append(
+                '<button type="button"><span data-slot="sidebar.brand.mark"></span></button>'
+            );
+            const target = brand.querySelector('[data-slot="sidebar.brand.mark"]')!;
+            fireEvent.pointerDown(target);
+            fireEvent.pointerUp(target);
+            hostSelection.select('c');
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            expect(document.querySelectorAll('.wb-tab')).toHaveLength(0);
+            brand.remove();
+        });
+    });
 });

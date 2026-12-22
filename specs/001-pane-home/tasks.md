@@ -25,3 +25,14 @@
 - [x] T011 Isolated real UI checks on both host versions (hero, send→bottom,
       restore flash, draft, workspace pick/repeat, collision block, view utilities
       consumer/no consumer) with fresh ports; evidence `tmp/evidence-0.5.0/`.
+- [x] T012 (0.5.1) Extend `useHostSelection` gesture matching for brand, sidebar New
+      Session, shell-leading New session and host dialog confirmations via stable slot/ARIA
+      seams; exclude Workbench portals/controls; remove keyup intent cancellation.
+- [x] T013 (0.5.1) Add jsdom tests for startup echo, brand, top New Session pane isolation,
+      Add dialog confirmation, keyboard activation, unrelated/cancelled gestures.
+- [x] T014 (0.5.1) Bump package/lock/docs/README/RELEASE and update local skill; run
+      `npm run verify`.
+- [x] T015 (0.5.1) Pack `tmp/alamion-dsh-workbench-0.5.1.tgz` and run isolated browser
+      verification on DSH 0.3.0-rc.4 standalone (brand, top New Session, Add workspace,
+      treeitem row, startup/reload, pane independence); evidence `tmp/evidence-0.5.1/`.
+      Also smoke-checked brand/top New Session on DSH 0.2.2-rc.5 without errors.

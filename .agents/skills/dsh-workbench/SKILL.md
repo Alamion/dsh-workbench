@@ -50,6 +50,14 @@ description: Work on the dsh-workbench pane workspace plugin (DSH main-area take
 - `src/client/navigation.ts` — one selection subscription, gesture matching, focus correction and dock.
   rc.5 `openSession` retains even when reselecting: compare the id first. Never refocus with timers;
   correct same-pane editor autofocus after keyboard navigation until a new user gesture takes over.
+  `useHostSelection` matches explicit host session gestures: `[data-row-key]` rows, the sidebar
+  brand button (contains `[data-slot="sidebar.brand.mark|sidebar.brand.name"]`), the sidebar
+  New-session action (`[data-slot="sidebar.session.action"]`), `[data-slot="shell.leading"]`
+  New session (excluding `[data-sidebar-opener]`), and buttons inside a host `[role="dialog"]`
+  (Add-workspace directory flow). Exclude `.wb-root`, `.wb-menu` portals, copy-version and
+  sidebar-toggle controls. Match no generated classes/localized text and use no timers;
+  keyboard intent survives async selection (no keyup reset). No gesture means ignored
+  startup echo; the selected session opens via `openSessionTab` in the active pane only.
 - `src/client/layout/` — `tree.ts` (split tree, rects, lock helpers), `geometry.ts` (fit/move),
   `dropTargets.ts` (`edgeAt`/`bodyTarget`), `limits.ts`, `retain.ts`, `store.ts`.
 - `src/client/styles.ts` — the single injected stylesheet (DSH tokens only).
@@ -152,9 +160,13 @@ phase, hero, onWorkspaceSelected})`. Never hardcode `hero:false` or use global
 
 ## Verification
 
-- `dsh plugin --profile web add "$PWD/alamion-dsh-workbench-0.5.0.tgz"` into a clean
+- `dsh plugin --profile web add "$PWD/alamion-dsh-workbench-0.5.1.tgz"` into a clean
   profile; verify on **a fresh port each build** — the host concatenates client bundles per origin
   and the browser caches them, so a restart on the same port may run stale code.
+- Verify explicit host entry gestures on 0.3.0-rc.4 standalone: brand button, sidebar New
+  Session button, and Add-workspace directory dialog confirmation create/select a blank and
+  open it in the active pane while other panes stay unchanged; reload/startup selection echo
+  opens no stray tab; treeitem row click still works.
 - Verify hero/active per pane: blank pane shows centered hero with one native workspace row
   and dock; send moves composer to bottom; reload restores draft; repeated same-workspace
   pick is a no-op; picking a workspace whose blank is shown in another pane leaves both
@@ -162,9 +174,9 @@ phase, hero, onWorkspaceSelected})`. Never hardcode `hero:false` or use global
   session id/row. Check both 0.2.2-rc.5 and 0.3.0-rc.4 in isolated `DSH_HOME` profiles.
 - Browser-relay `eval` may be an isolated JS world: temporary diagnostics written as
   `window.__x` by the app are invisible there. Use DOM dataset attributes instead.
-- Probe profile: `DSH_HOME=~/.local/share/dsh-probe`, key `LITELLM_ANOTHER_KEY` from the migration
-  project `.env`. Clean profile: `~/.local/share/dsh-wb-clean` (base + web-app + workbench only).
+- Use isolated `DSH_HOME` profiles under a scratch directory (never user profiles); a clean
+  profile contains base + web-app + workbench only.
 - Check with the browser relay: 3 panes with real transcripts, divider drag, collapse/maximize,
   720 px narrow chips, drag overlay center/edge, lock persistence after reload, host menu entries.
 - Review light/dark screenshots directly, including portal hover, Escape focus return, drag labels,
-  dock and narrow chips. Stage A evidence lives in the migration workspace `tmp/stage-a/`.
+  dock and narrow chips. Keep isolated browser evidence in a scratch directory outside the repo.
